@@ -30,6 +30,10 @@ export interface MapPinSpec {
   title?: string
   /** Called when the user taps/clicks the pin. */
   onClick?: () => void
+  /** Whether the user can drag the pin to a new position. */
+  draggable?: boolean
+  /** Called after a drag completes with the new lat/lng. */
+  onDragEnd?: (next: LatLng) => void
 }
 
 export interface MapProps {

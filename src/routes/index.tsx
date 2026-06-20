@@ -3,7 +3,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import { Map } from '~/components/Map'
 import { PinBottomSheet } from '~/components/PinBottomSheet'
-import { listPins } from '~/server/pins'
+import { listPins, type PinDTO } from '~/server/pins'
 import { pinColorForAge } from '~/lib/pin-color'
 import { formatCentral } from '~/lib/time/central'
 import type { MapPinSpec, MapViewport } from '~/lib/map'
@@ -19,10 +19,18 @@ export const Route = createFileRoute('/')({
 })
 
 const DEFAULT_VIEWPORT: MapViewport = {
-  // Center of CONUS-ish (Kansas) as a sane fallback until geolocation arrives.
-  center: { lat: 39.5, lng: -98.35 },
-  zoom: 4,
+  // Twin Cities-ish fallback while we wait for geolocation.
+  center: { lat: 44.9778, lng: -93.265 },
+  zoom: 11,
 }
+
+type SheetState =
+  | { kind: 'closed' }
+  | {
+      kind: 'create'
+      coords: { lat: number; lng: number; accuracy: number | null } | null
+    }
+  | { kind: 'edit'; pin: PinDTO }
 
 function Home() {
   const pinsQuery = useQuery({
@@ -31,8 +39,7 @@ function Home() {
   })
 
   type Coords = { lat: number; lng: number; accuracy: number | null }
-  const [sheetOpen, setSheetOpen] = React.useState(false)
-  const [pendingCoords, setPendingCoords] = React.useState<Coords | null>(null)
+  const [sheet, setSheet] = React.useState<SheetState>({ kind: 'closed' })
   const [currentLocation, setCurrentLocation] = React.useState<Coords | null>(
     null,
   )
@@ -41,8 +48,6 @@ function Home() {
   const [requestingLocation, setRequestingLocation] = React.useState(false)
   const hasCenteredOnUser = React.useRef(false)
 
-  // Background watch of current location so the home map can re-center the
-  // first time we hear back from the GPS, and the Pin button has fresh coords.
   React.useEffect(() => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
       setGeoError('Geolocation is not available in this browser.')
@@ -78,27 +83,25 @@ function Home() {
       position: { lat: p.lat, lng: p.lng },
       color: pinColorForAge(new Date(p.foundAt), now),
       title: `${formatCentral(new Date(p.foundAt))} — ${p.note.slice(0, 80)}`,
+      onClick: () => setSheet({ kind: 'edit', pin: p }),
     }))
   }, [pinsQuery.data])
 
   function onPinHere() {
     if (currentLocation) {
-      setPendingCoords(currentLocation)
-      setSheetOpen(true)
+      setSheet({ kind: 'create', coords: currentLocation })
       return
     }
-    // Force a single-shot prompt if the watcher hasn't fired yet.
     setRequestingLocation(true)
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        const coords = {
+        const coords: Coords = {
           lat: pos.coords.latitude,
           lng: pos.coords.longitude,
           accuracy: pos.coords.accuracy ?? null,
         }
         setCurrentLocation(coords)
-        setPendingCoords(coords)
-        setSheetOpen(true)
+        setSheet({ kind: 'create', coords })
         setRequestingLocation(false)
       },
       (err) => {
@@ -108,6 +111,13 @@ function Home() {
       { enableHighAccuracy: true, timeout: 20_000 },
     )
   }
+
+  const sheetMode =
+    sheet.kind === 'closed'
+      ? null
+      : sheet.kind === 'create'
+        ? { kind: 'create' as const, coords: sheet.coords }
+        : { kind: 'edit' as const, pin: sheet.pin }
 
   return (
     <div className="home">
@@ -144,11 +154,14 @@ function Home() {
         <span className="swatch" style={{ background: 'hsl(212,20%,72%)' }} /> 3–4 wks
         <span className="swatch" style={{ background: '#6b7280' }} /> 1mo+
       </p>
+      <p className="muted" style={{ fontSize: '0.8rem' }}>
+        Tap any pin to edit or delete it.
+      </p>
 
       <PinBottomSheet
-        open={sheetOpen}
-        onClose={() => setSheetOpen(false)}
-        coords={pendingCoords}
+        open={sheet.kind !== 'closed'}
+        onClose={() => setSheet({ kind: 'closed' })}
+        mode={sheetMode}
       />
     </div>
   )

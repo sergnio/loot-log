@@ -75,6 +75,44 @@ export const createPin = createServerFn({ method: 'POST' })
     }
   })
 
+const updatePinSchema = z.object({
+  id: z.number().int(),
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+  note: z.string().min(1).max(4000),
+  address: z.string().max(500).nullable().optional(),
+  foundAt: z.string().datetime(),
+})
+
+export const updatePin = createServerFn({ method: 'POST' })
+  .validator((d: unknown) => updatePinSchema.parse(d))
+  .handler(async ({ data }) => {
+    await requireAuth()
+    const { eq } = await import('drizzle-orm')
+    const [row] = await db
+      .update(pins)
+      .set({
+        lat: data.lat,
+        lng: data.lng,
+        note: data.note,
+        address: data.address ?? null,
+        foundAt: new Date(data.foundAt),
+      })
+      .where(eq(pins.id, data.id))
+      .returning()
+    if (!row) throw new Error('Pin not found.')
+    return {
+      id: row.id,
+      lat: row.lat,
+      lng: row.lng,
+      accuracy: row.accuracy,
+      note: row.note,
+      address: row.address,
+      foundAt: row.foundAt.toISOString(),
+      createdAt: row.createdAt.toISOString(),
+    }
+  })
+
 export const deletePin = createServerFn({ method: 'POST' })
   .validator((d: unknown) => z.object({ id: z.number().int() }).parse(d))
   .handler(async ({ data }) => {

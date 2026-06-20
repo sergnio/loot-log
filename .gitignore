@@ -9,3 +9,4 @@ local.db
 local.db-journal
 *.log
 .DS_Store
+.idea

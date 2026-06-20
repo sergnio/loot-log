@@ -110,19 +110,49 @@ function MapLibreMap({
     const next = new Map<string | number, maplibregl.Marker>()
     for (const spec of pins) {
       const existing = markersRef.current.get(spec.id)
-      const el = existing?.getElement() ?? document.createElement('div')
+      // If draggability changed we have to recreate — maplibre's Marker
+      // takes `draggable` only at construction time.
+      const needsRecreate =
+        existing !== undefined &&
+        existing.isDraggable() !== Boolean(spec.draggable)
+      if (existing && needsRecreate) {
+        existing.remove()
+      }
+
+      const el =
+        existing && !needsRecreate
+          ? existing.getElement()
+          : document.createElement('div')
       el.className = 'll-pin'
       el.style.background = spec.color
       el.style.borderColor = spec.borderColor ?? 'rgba(255,255,255,0.85)'
       el.title = spec.title ?? ''
-      el.onclick = spec.onClick ?? null
-      const marker =
-        existing ??
-        new maplibregl.Marker({ element: el, anchor: 'bottom' })
+      // Don't swallow taps on the drag handle.
+      el.onclick = spec.draggable ? null : spec.onClick ?? null
+      el.style.cursor = spec.draggable ? 'grab' : 'pointer'
+
+      let marker: maplibregl.Marker
+      if (existing && !needsRecreate) {
+        marker = existing
+        marker.setLngLat([spec.position.lng, spec.position.lat])
+      } else {
+        marker = new maplibregl.Marker({
+          element: el,
+          anchor: 'bottom',
+          draggable: spec.draggable,
+        })
           .setLngLat([spec.position.lng, spec.position.lat])
           .addTo(map)
-      if (existing) {
-        marker.setLngLat([spec.position.lng, spec.position.lat])
+      }
+      if (spec.draggable && spec.onDragEnd) {
+        // Re-bind every render so the closure has fresh state.
+        marker.off('dragend', (marker as any).__llDragHandler)
+        const handler = () => {
+          const ll = marker.getLngLat()
+          spec.onDragEnd!({ lat: ll.lat, lng: ll.lng })
+        }
+        ;(marker as any).__llDragHandler = handler
+        marker.on('dragend', handler)
       }
       next.set(spec.id, marker)
       markersRef.current.delete(spec.id)
