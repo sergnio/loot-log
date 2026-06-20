@@ -1,42 +1,21 @@
 import { useEffect, useRef } from 'react'
 import maplibregl from 'maplibre-gl'
-import { Protocol } from 'pmtiles'
-import { layers, namedFlavor } from '@protomaps/basemaps'
 import type { MapProps, MapProvider } from './types'
-
-// One-time protocol registration so maplibre can read pmtiles:// URLs.
-let registered = false
-function ensureProtocol() {
-  if (registered) return
-  const protocol = new Protocol()
-  maplibregl.addProtocol('pmtiles', protocol.tile)
-  registered = true
-}
-
-// Where the PMTiles archive lives. Override at build time via VITE_PMTILES_URL.
-// Default points at the Protomaps public demo file (whole planet, ~100GB
-// range-served, fine for prototyping).
-const PMTILES_URL =
-  import.meta.env.VITE_PMTILES_URL ??
-  'https://demo-bucket.protomaps.com/v4.pmtiles'
 
 function buildStyle(): maplibregl.StyleSpecification {
   return {
     version: 8,
-    glyphs:
-      'https://protomaps.github.io/basemaps-assets/fonts/{fontstack}/{range}.pbf',
-    sprite:
-      'https://protomaps.github.io/basemaps-assets/sprites/v4/light',
     sources: {
-      protomaps: {
-        type: 'vector',
-        url: `pmtiles://${PMTILES_URL}`,
+      osm: {
+        type: 'raster',
+        tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
+        tileSize: 256,
+        maxzoom: 19,
         attribution:
-          '<a href="https://protomaps.com">Protomaps</a> © <a href="https://openstreetmap.org">OpenStreetMap</a>',
+          '© <a href="https://openstreetmap.org/copyright">OpenStreetMap</a> contributors',
       },
     },
-    // @protomaps/basemaps v5: layers(sourceName, flavor).
-    layers: layers('protomaps', namedFlavor('light')),
+    layers: [{ id: 'osm', type: 'raster', source: 'osm' }],
   }
 }
 
@@ -55,7 +34,6 @@ function MapLibreMap({
   // Init once.
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return
-    ensureProtocol()
     const map = new maplibregl.Map({
       container: containerRef.current,
       style: buildStyle(),
