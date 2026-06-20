@@ -1,0 +1,10 @@
+[build]
+command = "pnpm build"
+publish = "dist/client"
+
+# Set these in the Netlify dashboard (Site settings > Environment variables):
+#   SESSION_SECRET       = <32+ char random string>
+#   APP_PASSWORD         = <shared gate password>
+#   DATABASE_URL         = libsql://<db>-<org>.turso.io
+#   DATABASE_AUTH_TOKEN  = <turso token>
+#   VITE_PMTILES_URL     = https://your-bucket/world.pmtiles   (build-time, client)

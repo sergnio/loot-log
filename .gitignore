@@ -1,0 +1,11 @@
+node_modules
+dist
+.netlify
+.tanstack
+.env
+.env.*
+!.env.example
+local.db
+local.db-journal
+*.log
+.DS_Store
