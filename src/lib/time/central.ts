@@ -40,8 +40,12 @@ export function centralInputValueToUtc(value: string): Date {
 export function formatCentral(date: Date): string {
   return new Intl.DateTimeFormat('en-US', {
     timeZone: CENTRAL_TZ,
-    dateStyle: 'medium',
-    timeStyle: 'short',
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
     timeZoneName: 'short',
   }).format(date)
 }
